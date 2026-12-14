@@ -43,7 +43,22 @@ adb shell chown -R "$app_uid:$app_uid" "$app_home/rea-ci" "$app_home/.termux"
 adb shell restorecon -RF "$app_home/rea-ci" "$app_home/.termux"
 # Reload the external-command policy in a fresh app process before sending it.
 adb shell am force-stop com.termux
-adb shell am start -n com.termux/.app.TermuxActivity
+adb shell am start -W -n com.termux/.app.TermuxActivity
+# Android can reject startservice while the newly launched activity is still
+# in the background. Wait for the app to become resumed before sending it.
+foreground_deadline=$((SECONDS + 60))
+while :; do
+  activity_state=$(adb shell dumpsys activity activities)
+  if grep -Eq 'mResumedActivity:.*com\.termux/' <<< "$activity_state"; then
+    break
+  fi
+  if (( SECONDS >= foreground_deadline )); then
+    echo 'Termux activity did not become foreground within 60 seconds' >&2
+    printf '%s\n' "$activity_state" >&2
+    exit 1
+  fi
+  sleep 2
+done
 # Root may send this permission-protected intent; the service executes as the
 # application, rather than running Node/Chromium through adb shell or su.
 adb shell am startservice \
