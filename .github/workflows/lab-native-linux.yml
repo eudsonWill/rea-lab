@@ -1,0 +1,55 @@
+name: LAB native Linux verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lab-native-linux
+  cancel-in-progress: false
+jobs:
+  native-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      HUSKY: "0"
+      TURBO_CACHE: "local:rw"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          package-manager-cache: false
+          node-version-file: .nvmrc
+      - name: Verify native environment
+        run: |
+          uname -a
+          free -h
+          df -h .
+          npm install -g npm@11.21.3
+          node --version
+          npm --version
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          "$chrome" --version
+          echo "REA_BROWSER_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build REA natively
+        run: npm run build:direct
+      - name: Verify MCP health
+        run: |
+          mkdir -p lab-diagnostics
+          node scripts/rea.mjs mcp doctor --format json > lab-diagnostics/mcp-doctor.json
+          node -e 'const r=require("./lab-diagnostics/mcp-doctor.json"); if(r.healthy!==true) throw Error("MCP doctor unhealthy")'
+      - name: Verify real browser with local fixtures
+        run: |
+          set -o pipefail
+          node scripts/verify-real-browser.mjs 2>&1 | tee lab-diagnostics/browser.log
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lab-native-linux-diagnostics
+          path: lab-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
