@@ -11,7 +11,8 @@ set -x
 export DEBIAN_FRONTEND=noninteractive
 export HUSKY=0
 pkg update -y
-pkg upgrade -y
+# Preserve existing configuration files without interactive dpkg prompts.
+apt-get -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" upgrade
 pkg install -y nodejs-lts npm git x11-repo termux-exec
 pkg install -y chromium
 mkdir -p "$report/source"
