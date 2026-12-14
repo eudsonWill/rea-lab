@@ -24,7 +24,9 @@ mkdir -p "$report/source"
 tar -xf "$report/source.tar" -C "$report/source"
 cd "$report/source"
 node -e 'if (process.platform !== "android") throw new Error("Expected Android Node.js")'
-node -e 'const expected = require("node:fs").readFileSync(".nvmrc", "utf8").trim().replace(/^v/, ""); if (process.versions.node !== expected) throw new Error(`Termux Node ${process.versions.node} differs from .nvmrc ${expected}`)'
+# Experimental fork: Termux rolling packages may be newer than .nvmrc.
+# Accept only the Node 24 LTS line at or above the pinned minimum; npm stays pinned.
+node -e 'const expected = require("node:fs").readFileSync(".nvmrc", "utf8").trim().replace(/^v/, ""); const actual = process.versions.node; const [major, minor, patch] = actual.split(".").map(Number); const [em, en, ep] = expected.split(".").map(Number); if (major !== 24 || em !== 24 || minor < en || (minor === en && patch < ep)) throw new Error(`Unsupported Termux Node ${actual}; expected Node 24 >= ${expected}`); console.log(`Experimental Node compatibility: ${actual}; pinned baseline: ${expected}`)'
 # Android uses Termux's Bionic-linked Node distribution; the desktop .nvmrc
 # binary cannot run here. Keep npm at the repository's exact pinned version.
 npm install --prefix "$report/toolchain" --no-package-lock --ignore-scripts \
