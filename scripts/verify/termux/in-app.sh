@@ -31,7 +31,15 @@ node -e 'const expected = require("node:fs").readFileSync(".nvmrc", "utf8").trim
 # binary cannot run here. Keep npm at the repository's exact pinned version.
 npm install --prefix "$report/toolchain" --no-package-lock --ignore-scripts \
   "$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager')"
-export PATH="$report/toolchain/node_modules/.bin:$PATH"
+# npm's upstream env shebang may not resolve on Android. Use the native
+# Termux interpreter explicitly, including when npm is called by child scripts.
+mkdir -p "$report/toolchain/bin"
+cat > "$report/toolchain/bin/npm" <<EOF
+#!$PREFIX/bin/bash
+exec "$PREFIX/bin/node" "$report/toolchain/node_modules/npm/bin/npm-cli.js" "\$@"
+EOF
+chmod 755 "$report/toolchain/bin/npm"
+export PATH="$report/toolchain/bin:$PATH"
 node --version
 npm --version
 dpkg-query -W nodejs-lts chromium termux-exec
