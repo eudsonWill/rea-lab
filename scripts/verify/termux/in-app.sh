@@ -10,11 +10,16 @@ set -x
 [[ "$(id -u)" != 0 ]]
 export DEBIAN_FRONTEND=noninteractive
 export HUSKY=0
-pkg update -y
-# Preserve existing configuration files without interactive dpkg prompts.
-apt-get -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" upgrade
-pkg install -y nodejs-lts npm git x11-repo termux-exec
-pkg install -y chromium
+# Apply noninteractive conffile policy to every package transaction, including
+# dependency upgrades triggered by installing Chromium.
+apt_ci() {
+  apt-get -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" "$@" </dev/null
+}
+apt_ci update
+apt_ci upgrade
+apt_ci install nodejs-lts npm git x11-repo termux-exec
+apt_ci update
+apt_ci install chromium
 mkdir -p "$report/source"
 tar -xf "$report/source.tar" -C "$report/source"
 cd "$report/source"
